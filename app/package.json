@@ -1,0 +1,31 @@
+{
+	"name": "subako-example-cloud-run",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vite build",
+		"start": "node server.ts",
+		"typecheck": "tsc"
+	},
+	"dependencies": {
+		"@subako-ai/sdk": "^0.2.15"
+	},
+	"devDependencies": {
+		"@assistant-ui/react": "^0.15.18",
+		"@assistant-ui/react-markdown": "^0.14.15",
+		"@subako-ai/assistant-ui": "^0.2.15",
+		"@subako-ai/react": "^0.2.15",
+		"@types/node": "^24",
+		"@types/react": "^19.2.0",
+		"@types/react-dom": "^19.2.0",
+		"@vitejs/plugin-react": "^6.1.0",
+		"react": "^19.2.0",
+		"react-dom": "^19.2.0",
+		"typescript": "^5.9",
+		"vite": "^8.2.4"
+	},
+	"engines": {
+		"node": ">=24"
+	}
+}
