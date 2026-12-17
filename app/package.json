@@ -1,5 +1,5 @@
 {
-	"name": "subako-example-cloud-run",
+	"name": "subako-example-wif-cloud-run",
 	"version": "0.0.0",
 	"private": true,
 	"type": "module",
