@@ -94,7 +94,7 @@ Also pass `-var 'audience=https://api.us.cloud.subako.ai'`, and add `SUBAKO_BASE
 
 ```sh
 gcloud run services delete subako-example --region asia-northeast1
-gcloud iam service-accounts delete subako-example-run@<project ID>.iam.gserviceaccount.com
+gcloud iam service-accounts delete "$SA"
 terraform destroy -var "service_account_email=$SA"
 ```
 
