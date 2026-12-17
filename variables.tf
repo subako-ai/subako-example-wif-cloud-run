@@ -15,3 +15,14 @@ variable "allowed_origins" {
   type        = set(string)
   default     = []
 }
+
+variable "service_account_email" {
+  description = "The service account the Cloud Run service runs as."
+  type        = string
+}
+
+variable "audience" {
+  description = "The `aud` the backend asks Google for: the Subako server's URL."
+  type        = string
+  default     = "https://api.jp.cloud.subako.ai"
+}

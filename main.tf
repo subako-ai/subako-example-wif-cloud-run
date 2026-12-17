@@ -35,3 +35,26 @@ resource "subako_agent" "assistant" {
   # The page opens its session from the browser, so the agent has to allow its origin.
   allowed_origins = var.allowed_origins
 }
+
+# Trusts the ID tokens Google issues the backend's service account, so the
+# backend signs in to Subako with no API key.
+resource "subako_federation_rule" "backend" {
+  label    = "Cloud Run example"
+  issuer   = "https://accounts.google.com"
+  audience = var.audience
+
+  # Google issues ID tokens to every project's service accounts, so the rule
+  # admits only this one.
+  conditions = [
+    {
+      claim = ["email"]
+      type  = "equals"
+      value = var.service_account_email
+    },
+  ]
+
+  # Google's ID tokens carry no `jti` for the replay check to test.
+  replay_check = false
+
+  permissions = ["session.create", "session.manage"]
+}

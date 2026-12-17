@@ -7,8 +7,8 @@ The agent is defined with the [Subako Terraform Provider](https://github.com/sub
 ## What's inside
 
 ```
-main.tf                 the agent: its prompt, its model, and the origins it answers
-variables.tf            the agent's name, its model provider, and the page's origin
+main.tf                 the agent, and the federation rule that trusts the backend's service account
+variables.tf            the agent's name, its model provider, the page's origin, and the service account
 app/
   server.ts             the backend: creates a session and mints its token, with no API key
   Dockerfile            builds the page and runs server.ts on Cloud Run
@@ -29,44 +29,41 @@ app/
 subako login --org <organization handle> --server https://api.jp.cloud.subako.ai
 subako workspace use <workspace name>
 
-# 2. Deploy the agent
-terraform init
-terraform apply
-
-# 3. Create the service account the backend runs as
+# 2. Create the service account the backend runs as
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
 gcloud iam service-accounts create subako-example-run
-```
+SA=subako-example-run@<project ID>.iam.gserviceaccount.com
 
-4. In the Subako Console, open **Federation rules** in the same Workspace and create a rule:
+# 3. Deploy the agent and the federation rule
+terraform init
+terraform apply -var "service_account_email=$SA"
 
-| Field | Value |
-| --- | --- |
-| Issuer | `https://accounts.google.com` |
-| Audience | `https://api.jp.cloud.subako.ai` |
-| Signing keys | From the issuer's discovery document |
-| Condition | `email` equals `subako-example-run@<project ID>.iam.gserviceaccount.com` |
-| Refuse a token already exchanged | Off: Google's ID tokens carry no `jti` to check |
-| Permissions | `session.create`, `session.manage` |
-
-The condition is what makes the rule yours: every Google service account gets ID tokens from the same issuer, so a rule without it would admit a workload anyone runs.
-
-```sh
-# 5. Deploy the backend
+# 4. Deploy the backend
 gcloud run deploy subako-example --source app --region asia-northeast1 \
-  --service-account subako-example-run@<project ID>.iam.gserviceaccount.com \
-  --set-env-vars SUBAKO_AGENT_ID=$(terraform output -raw agent_id),SUBAKO_FEDERATION_RULE_ID=<rule ID> \
+  --service-account "$SA" \
+  --set-env-vars SUBAKO_AGENT_ID=$(terraform output -raw agent_id),SUBAKO_FEDERATION_RULE_ID=$(terraform output -raw federation_rule_id) \
   --allow-unauthenticated
 
-# 6. Let the agent answer sessions opened from the service's URL
-terraform apply -var 'allowed_origins=["https://subako-example-....run.app"]'
+# 5. Let the agent answer sessions opened from the service's URL
+terraform apply -var "service_account_email=$SA" -var 'allowed_origins=["https://subako-example-....run.app"]'
 ```
 
 Open the service's URL and write to the agent.
 
-If the build in step 5 fails because the Compute Engine default service account cannot read the uploaded source, grant it `roles/run.builder`.
+If the build in step 4 fails because the Compute Engine default service account cannot read the uploaded source, grant it `roles/run.builder`.
 
 The backend creates the session and mints a session token for the page; the browser only holds that token. A real backend would sign the person in before doing either.
+
+### The federation rule
+
+`subako_federation_rule.backend` trusts the ID tokens Google issues the service account:
+
+- `issuer` is Google's, and `audience` is the Subako server's URL, which the backend asks Google to put in the token's `aud`.
+- The condition on `email` is what makes the rule yours: every Google service account gets ID tokens from the same issuer, so a rule without it would admit a workload anyone runs.
+- `replay_check` is off, because Google's ID tokens carry no `jti` to check.
+- `permissions` lets the backend create sessions and mint their tokens, and nothing else.
+
+A rule cannot be edited, so changing any of these replaces it, with a new ID. Managing rules takes a signed-in user's credential (`subako login`), not an API key.
 
 ### How the backend signs in
 
@@ -91,17 +88,17 @@ Every action the backend takes is recorded in the audit log under the rule's lab
 terraform apply -var 'model_provider_id=<model provider ID>'
 ```
 
-Then create the rule with `https://api.us.cloud.subako.ai` as its audience, and add `SUBAKO_BASE_URL=https://api.us.cloud.subako.ai` to `--set-env-vars`.
+Also pass `-var 'audience=https://api.us.cloud.subako.ai'`, and add `SUBAKO_BASE_URL=https://api.us.cloud.subako.ai` to `--set-env-vars`.
 
 ## Cleaning up
 
 ```sh
 gcloud run services delete subako-example --region asia-northeast1
 gcloud iam service-accounts delete subako-example-run@<project ID>.iam.gserviceaccount.com
-terraform destroy
+terraform destroy -var "service_account_email=$SA"
 ```
 
-Then disable the federation rule in the Console. Deleting the Agent also deletes its Sessions.
+Destroying the federation rule disables it, and the Workload tokens it issued stop working. Deleting the Agent also deletes its Sessions.
 
 ## License
 
